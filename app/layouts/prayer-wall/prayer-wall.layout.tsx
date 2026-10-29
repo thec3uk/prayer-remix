@@ -17,7 +17,6 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
-import { flagRequest, incrementPrayerCount } from "~/api/airTableApi";
 import Filters from "~/components/Filters";
 import type {
   IFilterOptions,
@@ -29,9 +28,6 @@ import PrayerCard from "~/components/PrayerCard";
 import type { IRequest } from "~/types/global.definition";
 import type { IPrayerWallProps } from "./prayer-wall.definition";
 import Masonry from "react-layout-masonry";
-import getEnv from "~/get-env";
-
-const env = getEnv();
 
 const makeToast = (
   title: string,
@@ -45,7 +41,13 @@ const makeToast = (
   isClosable: true,
 });
 
-const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
+const PrayerWallLayout = ({
+  requests,
+  locations,
+  title = "Prayer Wall",
+  addRequestHref = "/request",
+  showPublishAction = false,
+}: IPrayerWallProps) => {
   const toast = useToast();
 
   const text = useBreakpointValue({
@@ -54,6 +56,11 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
   });
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [isClient, setIsClient] = useState(false);
+  // Lifted from the `requests` prop so a successful publish can update one
+  // card's state locally without waiting for a full page reload; resynced
+  // below whenever the prop itself changes (e.g. navigating to a different
+  // group wall).
+  const [allRequests, setAllRequests] = useState<IRequest[]>(requests);
   const [filteredRequests, setFilteredRequests] =
     useState<IRequest[]>(requests);
   const [filters, setFilters] = useState<IFilterOptions>({
@@ -62,14 +69,18 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
   });
 
   useEffect(() => {
-    const reqs = requests.filter(
+    setAllRequests(requests);
+  }, [requests]);
+
+  useEffect(() => {
+    const reqs = allRequests.filter(
       (r) =>
         (r.location === filters.location || filters.location === "all") &&
         (r.type === filters.type || filters.type === "both")
     );
     setFilteredRequests(reqs);
     setIsClient(true);
-  }, [filters, requests]);
+  }, [filters, allRequests]);
 
   const applyFilters = (opts: IFilterOptions) => {
     setFilters(opts);
@@ -83,21 +94,37 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
     />
   );
 
-  const amen = async (id: string, count: number) => {
-    await incrementPrayerCount(
-      id,
-      count,
-      env.AIRTABLE_PAT as string,
-      env.API_URL as string
+  const amen = async (id: string, _count: number) => {
+    await fetch(`/api/prayer-requests/${id}/amen`, { method: "POST" });
+  };
+
+  const publish = async (id: string) => {
+    const res = await fetch(`/api/prayer-requests/${id}/publish`, {
+      method: "POST",
+    });
+    if (!res.ok) {
+      toast(
+        makeToast(
+          "Sorry",
+          "Something went wrong, please try again or contact us.",
+          "error"
+        )
+      );
+      return;
+    }
+    const { publishedAt, isApproved } = await res.json();
+    setAllRequests((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, publishedAt, isApproved } : r
+      )
     );
   };
 
   const report = async (id: string) => {
-    const resp = await flagRequest(
-      id,
-      env.AIRTABLE_PAT as string,
-      env.API_URL as string
-    );
+    const res = await fetch(`/api/prayer-requests/${id}/report`, {
+      method: "POST",
+    });
+    const resp = res.ok && (await res.json()).flagged_at;
     if (resp) {
       toast(
         makeToast(
@@ -125,7 +152,7 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
         mb={{ base: 6, md: 8 }}
         textTransform="uppercase"
       >
-        Prayer Wall
+        {title}
       </Heading>
       {locations && (
         <Flex
@@ -174,7 +201,7 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
             />
           </Box>
           <Link
-            href="/request"
+            href={addRequestHref}
             useButton={true}
             text={text}
             aria-label={text}
@@ -198,6 +225,7 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
               key={request.id}
               onAmen={amen}
               onReport={report}
+              onPublish={showPublishAction ? publish : undefined}
             ></PrayerCard>
           ))}
         </Masonry>
@@ -212,7 +240,7 @@ const PrayerWallLayout = ({ requests, locations }: IPrayerWallProps) => {
             started?
           </Text>
           <Link
-            href="/request"
+            href={addRequestHref}
             useButton={true}
             text={"Add a prayer request"}
             aria-label={"Add a prayer request"}

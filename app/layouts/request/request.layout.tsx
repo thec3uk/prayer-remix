@@ -21,18 +21,15 @@ import {
   Checkbox,
 } from "@chakra-ui/react";
 import { useForm, useWatch, Controller } from "react-hook-form";
-import { submitRequest } from "~/api/airTableApi";
 import type { IRequestForm, IRequestLayoutProps } from "./request.definition";
 import PrayerHands from "~/icons/PrayerHands";
 import Praise from "~/icons/Praise";
-import getEnv from "~/get-env";
 import Link from "~/components/Link";
 import ChurchSuiteMark from "~/components/ChurchSuiteMark";
 
-const RequestLayout = ({ locations, user }: IRequestLayoutProps) => {
+const RequestLayout = ({ locations, user, group }: IRequestLayoutProps) => {
   const loggedIn = !!user;
   const [showSuccess, setShowSuccess] = useState(false);
-  const env = getEnv();
   const {
     register,
     handleSubmit,
@@ -45,15 +42,15 @@ const RequestLayout = ({ locations, user }: IRequestLayoutProps) => {
 
   const onSubmit = async (data: any) => {
     try {
-      // document.cookie = `savedLocation=${data.location}; path=/; max-age=${
-      //   30 * 24 * 60 * 60
-      // }`;
-      await submitRequest(
-        data,
-        user,
-        env.AIRTABLE_PAT as string,
-        env.API_URL as string
-      );
+      const res = await fetch("/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, group: group?.id }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.ok) {
+        throw new Error("Submission failed");
+      }
       setShowSuccess(true);
       document.cookie = `savedLocation=${data.location}; path=/; max-age=${
         30 * 24 * 60 * 60
@@ -96,7 +93,11 @@ const RequestLayout = ({ locations, user }: IRequestLayoutProps) => {
       >
         THANK YOU
       </Heading>
-      <Text mb={10}>Your request has been submitted successfully.</Text>
+      <Text mb={10}>
+        {group
+          ? `Your request has been submitted to ${group.name}'s private prayer wall.`
+          : "Your request has been submitted successfully."}
+      </Text>
       <Box py={10} borderTop="1px solid" borderColor="gray.200">
         <Text as="h2" size="sm" mb={6} fontWeight="bold">
           DO YOU WANT TO RECEIVE NOTIFICATIONS?
@@ -154,20 +155,29 @@ const RequestLayout = ({ locations, user }: IRequestLayoutProps) => {
       <Text mb={{ base: 2, md: 3 }}>
         Thank you for bringing your prayer requests and praise reports.
       </Text>
-      <Text mb={{ base: 2, md: 3 }}>
-        These will be visible to anyone who views our online prayer wall and
-        shown at our Sunday services during our prayer time. Please only use
-        names if you have permission from the individual to do so.
-      </Text>
-      <Text mb={{ base: 4, md: 6 }}>
-        If you wish to send a private prayer, please email{" "}
-        <Link
-          isExternal
-          href="mailto:prayer@thec3.uk"
-          text="prayer@thec3.uk"
-          aria-label="prayer@thec3.uk"
-        />
-      </Text>
+      {group ? (
+        <Text mb={{ base: 4, md: 6 }}>
+          Posting to <Text as="span" fontWeight="bold">{group.name}</Text>
+          &apos;s private prayer wall -- only visible to fellow group members.
+        </Text>
+      ) : (
+        <>
+          <Text mb={{ base: 2, md: 3 }}>
+            These will be visible to anyone who views our online prayer wall and
+            shown at our Sunday services during our prayer time. Please only use
+            names if you have permission from the individual to do so.
+          </Text>
+          <Text mb={{ base: 4, md: 6 }}>
+            If you wish to send a private prayer, please email{" "}
+            <Link
+              isExternal
+              href="mailto:prayer@thec3.uk"
+              text="prayer@thec3.uk"
+              aria-label="prayer@thec3.uk"
+            />
+          </Text>
+        </>
+      )}
       <Form name="prayer-request" onSubmit={handleSubmit(onSubmit)}>
         <VStack
           mb={16}
