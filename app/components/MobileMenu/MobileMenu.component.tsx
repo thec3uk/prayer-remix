@@ -5,8 +5,15 @@ import { use100vh } from "react-div-100vh";
 import HamburgerIcon from "../HamburgerIcon";
 import MenuLink from "../MenuLink";
 import MenuAccount from "../MenuAccount";
+import GroupNavLinks from "../GroupNavLinks";
 
-function MobileMenu({ loggedIn, name, handleAuthClick }: IMobileMenuProps) {
+function MobileMenu({
+  loggedIn,
+  name,
+  handleAuthClick,
+  groups = [],
+  joinGroupUrl = "",
+}: IMobileMenuProps) {
   const isMobile = { base: "block", md: "none" };
   const [menuVisible, setMenuVisible] = useState(false);
   const viewportHeight = use100vh();
@@ -60,6 +67,13 @@ function MobileMenu({ loggedIn, name, handleAuthClick }: IMobileMenuProps) {
           text="Submit a request"
           onClick={() => setMenuVisible(false)}
         />
+        {loggedIn && (
+          <GroupNavLinks
+            groups={groups}
+            joinGroupUrl={joinGroupUrl}
+            onNavigate={() => setMenuVisible(false)}
+          />
+        )}
         <MenuAccount
           loggedIn={loggedIn}
           name={name}
