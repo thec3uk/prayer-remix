@@ -148,7 +148,6 @@ export const loader: LoaderFunction = async ({ request }) => {
   return {
     cookies: request.headers.get("cookie") ?? "",
     ENV: {
-      AIRTABLE_PAT: process.env.AIRTABLE_PAT,
       API_URL: process.env.API_URL,
       AUTH_TOKEN: process.env.AUTH_TOKEN,
     },

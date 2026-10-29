@@ -13,15 +13,12 @@ import {
 } from "@chakra-ui/react";
 import { Form } from "@remix-run/react";
 import Link from "~/components/Link";
-import getEnv from "~/get-env";
 import ChurchSuiteMark from "~/components/ChurchSuiteMark";
-import { updateUserProfile } from "~/api/airTableApi";
 import { useForm } from "react-hook-form";
 import type { IUserProfile } from "~/types/global.definition";
 
 const ManagePreferences = ({ user }: IManagePreferencesProps) => {
   const loggedIn = !!user;
-  const env = getEnv();
   const toast = useToast();
   const { register, handleSubmit } = useForm<IUserProfile>({
     defaultValues: {
@@ -35,11 +32,14 @@ const ManagePreferences = ({ user }: IManagePreferencesProps) => {
 
   const onSubmit = async (data: IUserProfile) => {
     try {
-      await updateUserProfile(
-        data,
-        env.AIRTABLE_PAT as string,
-        env.API_URL as string
-      );
+      const res = await fetch("/manage-preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        throw new Error("Save failed");
+      }
       toast({
         title: "Save",
         description: "Your preferences have been updated.",
