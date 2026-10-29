@@ -11,23 +11,51 @@ import type { IUserProfile } from "~/types/global.definition";
 // credentialed fetch to Django's headless "session" endpoint to read the
 // login back out as a portable session token, then hands it to this
 // route's own action (a same-origin POST) to store in Remix's session.
+//
+// The action never trusts the identity fields (username/email/display)
+// the form POSTs -- those are just what the client *claims*, and this is
+// a public endpoint anyone could POST to directly. It independently
+// re-presents the session token to Django's session-check endpoint and
+// builds the user strictly from what Django verifies it to be. A POST
+// carrying a forged or stolen-but-invalid token is rejected outright; one
+// carrying someone else's real, valid token would correctly log this
+// browser in as that other (real, Django-authenticated) account -- the
+// same thing directly using that token anywhere else would do.
 export const action: ActionFunction = async ({ request }) => {
+  // Reject cross-site submissions -- this form is only ever auto-submitted
+  // by this same page, so a legitimate POST always carries a matching
+  // Origin header.
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return redirect("/");
+  }
+
   const form = await request.formData();
   const sessionToken = form.get("session_token");
-  const username = form.get("username");
+  if (!sessionToken) {
+    return redirect("/");
+  }
 
-  if (!sessionToken || !username) {
+  const apiUrl = process.env.API_URL as string;
+  const sessionRes = await fetch(`${apiUrl}/_allauth/app/v1/auth/session`, {
+    headers: { "X-Session-Token": sessionToken as string },
+  });
+  if (!sessionRes.ok) {
+    return redirect("/");
+  }
+  const djangoUser = (await sessionRes.json())?.data?.user;
+  if (!djangoUser?.username) {
     return redirect("/");
   }
 
   const user: IUserProfile = {
-    username: username as string,
+    username: djangoUser.username,
     // display defaults to the ChurchSuite username here (no
     // ACCOUNT_USER_DISPLAY customization) -- overwritten below with a real
     // name from Django's User.first_name/last_name when fetchUserProfile
     // succeeds.
-    name: (form.get("display") as string) || (username as string),
-    email: (form.get("email") as string) || "",
+    name: djangoUser.display || djangoUser.username,
+    email: djangoUser.email || "",
     digestNotifications: true,
     responseNotifications: true,
   };
@@ -36,7 +64,7 @@ export const action: ActionFunction = async ({ request }) => {
   // preferences, if available.
   const profile = await fetchUserProfile(
     { token: sessionToken as string, isSessionToken: true },
-    process.env.API_URL as string
+    apiUrl
   );
   if (profile) {
     if (profile.name) {
@@ -59,9 +87,6 @@ export const action: ActionFunction = async ({ request }) => {
 
 type CallbackFields = {
   session_token: string;
-  username: string;
-  email: string;
-  display: string;
 };
 
 const AuthCallback = () => {
@@ -81,17 +106,15 @@ const AuthCallback = () => {
       .then((res) => res.json())
       .then((body) => {
         const sessionToken = body?.meta?.session_token;
-        const user = body?.data?.user;
-        if (!sessionToken || !user?.username) {
+        if (!sessionToken) {
           setError(true);
           return;
         }
-        setFields({
-          session_token: sessionToken,
-          username: user.username,
-          email: user.email || "",
-          display: user.display || "",
-        });
+        // Only the token is submitted -- the action independently
+        // re-verifies it against Django and derives the real identity
+        // from that, rather than trusting anything else this client-side
+        // fetch read out of the response.
+        setFields({ session_token: sessionToken });
       })
       .catch(() => setError(true));
   }, []);

@@ -51,6 +51,28 @@ export const action: ActionFunction = async ({ request }) => {
   const credential = await getApiCredential(request);
   const apiUrl = process.env.API_URL as string;
 
+  // Never trust a client-supplied group id directly -- re-verify it
+  // against the caller's own real groups (same check the loader already
+  // does), using only a real session credential. Django's own validate()
+  // backstops this regardless, but a request that can't be verified here
+  // is dropped back to a normal public submission rather than forwarded
+  // on trust.
+  if (data.group) {
+    const sessionToken = session.get("session_token");
+    if (!sessionToken) {
+      data.group = undefined;
+    } else {
+      const groups = await fetchGroups(
+        { token: sessionToken as string, isSessionToken: true },
+        apiUrl
+      );
+      const isRealMember = groups.some((g) => g.id === data.group);
+      if (!isRealMember) {
+        data.group = undefined;
+      }
+    }
+  }
+
   const response = await submitRequest(data, user, credential, apiUrl);
   return json({ ok: Boolean(response && response.ok) });
 };

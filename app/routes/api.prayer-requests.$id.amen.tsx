@@ -10,7 +10,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     return new Response("Method Not Allowed", { status: 405 });
   }
   const id = params.id;
-  if (!id) {
+  if (!id || !/^\d+$/.test(id)) {
     return new Response("Not Found", { status: 404 });
   }
 
