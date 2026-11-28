@@ -1,11 +1,16 @@
+import { ChevronDownIcon } from "@chakra-ui/icons";
+import { Menu, MenuButton, MenuItem, MenuList } from "@chakra-ui/react";
+import { NavLink, useLocation } from "@remix-run/react";
 import MenuLink from "../MenuLink";
 import type { IGroupNavLinksProps } from "./GroupNavLinks.definition";
 
-// No combined/multi-group view -- each group gets its own direct nav link,
-// one per group. No dropdown/picker: this codebase has no existing
-// dropdown-menu precedent, and group counts are low enough that stacking
-// links is simpler.
+const ACTIVE_COLOR = "#F05356";
+
+// A single "Groups" nav item that opens a menu of the visitor's group walls.
+// Zero groups falls back to a "Join a group" link (when configured).
 function GroupNavLinks({ groups, joinGroupUrl, onNavigate }: IGroupNavLinksProps) {
+  const { pathname } = useLocation();
+
   if (groups.length === 0) {
     if (!joinGroupUrl) {
       return null;
@@ -13,17 +18,37 @@ function GroupNavLinks({ groups, joinGroupUrl, onNavigate }: IGroupNavLinksProps
     return <MenuLink to={joinGroupUrl} text="Join a group" onClick={onNavigate} />;
   }
 
+  const onGroupPage = pathname.startsWith("/group/");
+
   return (
-    <>
-      {groups.map((group) => (
-        <MenuLink
-          key={group.id}
-          to={`/group/${group.slug}`}
-          text={group.name}
-          onClick={onNavigate}
-        />
-      ))}
-    </>
+    <Menu placement="bottom-start" isLazy>
+      <MenuButton
+        fontWeight="bold"
+        textTransform="uppercase"
+        color={onGroupPage ? ACTIVE_COLOR : undefined}
+      >
+        Groups
+        <ChevronDownIcon ml={1} />
+      </MenuButton>
+      <MenuList zIndex="popover">
+        {groups.map((group) => {
+          const href = `/group/${group.slug}`;
+          return (
+            <MenuItem
+              key={group.id}
+              as={NavLink}
+              to={href}
+              onClick={onNavigate}
+              fontWeight="bold"
+              textTransform="uppercase"
+              color={pathname === href ? ACTIVE_COLOR : undefined}
+            >
+              {group.name}
+            </MenuItem>
+          );
+        })}
+      </MenuList>
+    </Menu>
   );
 }
 
