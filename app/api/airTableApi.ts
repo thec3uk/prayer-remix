@@ -11,16 +11,10 @@ import type {
 } from "~/types/global.definition";
 import type { IRequestFilters } from "./api.definition";
 import { mapResponseToPrayerPraiseRequests } from "./requestMapper";
-import type { ApiCredential } from "~/services/api-credential.server";
-
-// The shared read token (Authorization: Token) and a per-user headless
-// session token (X-Session-Token) authenticate the same Django endpoints
-// via two different DRF authenticators -- see ApiCredential.
-function credentialHeaders(credential: ApiCredential): Record<string, string> {
-  return credential.isSessionToken
-    ? { "X-Session-Token": credential.token }
-    : { Authorization: `Token ${credential.token}` };
-}
+import {
+  credentialHeaders,
+  type ApiCredential,
+} from "~/services/api-credential.server";
 
 export async function fetchRequests(
   { location }: IRequestFilters = {},

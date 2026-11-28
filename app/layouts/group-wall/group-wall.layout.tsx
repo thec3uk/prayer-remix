@@ -21,7 +21,6 @@ const GroupWallLayout = ({
           <Text>
             <Link
               href={`/auth/login?redirect=/group/${slug}`}
-              isExternal
               text="Sign into your ChurchSuite account"
               aria-label="Sign into your ChurchSuite account"
             />{" "}

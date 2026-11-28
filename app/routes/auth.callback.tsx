@@ -1,51 +1,41 @@
-import { useEffect, useState } from "react";
-import { redirect, type ActionFunction } from "@remix-run/node";
+import { redirect, type LoaderFunction } from "@remix-run/node";
+import { useLoaderData } from "@remix-run/react";
 import { fetchUserProfile } from "~/api/airTableApi";
+import {
+  credentialHeaders,
+  getUserCredential,
+} from "~/services/api-credential.server";
 import { sessionStorage } from "~/services/auth.server";
 import type { IUserProfile } from "~/types/global.definition";
+import { allauthUrl } from "~/utils/allauth-url";
 
-// Django has already completed the ChurchSuite OAuth2 exchange and set its
-// own session cookie by the time the browser lands here (auth.login.tsx
-// started that server-to-server). Remix can't read Django's cookie
-// directly -- it's a different origin -- so the component below makes one
-// credentialed fetch to Django's headless "session" endpoint to read the
-// login back out as a portable session token, then hands it to this
-// route's own action (a same-origin POST) to store in Remix's session.
+// allauth sends the browser here after ChurchSuite, having logged in Django's
+// browser session. Django's session cookie is set on Remix's domain too
+// (sub-domain routing, see api-credential.server.ts), so this loader already
+// has it: it asks Django who that session belongs to and keeps a display copy
+// in Remix's own session for the header. API calls keep using Django's cookie.
 //
-// The action never trusts the identity fields (username/email/display)
-// the form POSTs -- those are just what the client *claims*, and this is
-// a public endpoint anyone could POST to directly. It independently
-// re-presents the session token to Django's session-check endpoint and
-// builds the user strictly from what Django verifies it to be. A POST
-// carrying a forged or stolen-but-invalid token is rejected outright; one
-// carrying someone else's real, valid token would correctly log this
-// browser in as that other (real, Django-authenticated) account -- the
-// same thing directly using that token anywhere else would do.
-export const action: ActionFunction = async ({ request }) => {
-  // Reject cross-site submissions -- this form is only ever auto-submitted
-  // by this same page, so a legitimate POST always carries a matching
-  // Origin header.
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return redirect("/");
+// allauth adds ?error=... instead when the login failed.
+export const loader: LoaderFunction = async ({ request }) => {
+  if (new URL(request.url).searchParams.has("error")) {
+    return { error: true };
   }
 
-  const form = await request.formData();
-  const sessionToken = form.get("session_token");
-  if (!sessionToken) {
-    return redirect("/");
+  const credential = getUserCredential(request);
+  if (!credential) {
+    return { error: true };
   }
 
   const apiUrl = process.env.API_URL as string;
-  const sessionRes = await fetch(`${apiUrl}/_allauth/app/v1/auth/session`, {
-    headers: { "X-Session-Token": sessionToken as string },
+  const sessionRes = await fetch(allauthUrl(apiUrl, "/auth/session"), {
+    headers: credentialHeaders(credential),
   });
   if (!sessionRes.ok) {
-    return redirect("/");
+    return { error: true };
   }
   const djangoUser = (await sessionRes.json())?.data?.user;
   if (!djangoUser?.username) {
-    return redirect("/");
+    return { error: true };
   }
 
   const user: IUserProfile = {
@@ -62,10 +52,7 @@ export const action: ActionFunction = async ({ request }) => {
 
   // Best-effort: merge in the real display name and saved notification
   // preferences, if available.
-  const profile = await fetchUserProfile(
-    { token: sessionToken as string, isSessionToken: true },
-    apiUrl
-  );
+  const profile = await fetchUserProfile(credential, apiUrl);
   if (profile) {
     if (profile.name) {
       user.name = profile.name;
@@ -78,74 +65,18 @@ export const action: ActionFunction = async ({ request }) => {
     request.headers.get("cookie")
   );
   session.set("user", user);
-  session.set("session_token", sessionToken);
 
   return redirect("/prayerwall", {
     headers: { "Set-Cookie": await sessionStorage.commitSession(session) },
   });
 };
 
-type CallbackFields = {
-  session_token: string;
-};
-
 const AuthCallback = () => {
-  const [error, setError] = useState(false);
-  const [fields, setFields] = useState<CallbackFields | null>(null);
-
-  useEffect(() => {
-    const apiUrl = (window as any).ENV?.API_URL as string | undefined;
-    if (!apiUrl) {
-      setError(true);
-      return;
-    }
-
-    fetch(`${apiUrl}/_allauth/app/v1/auth/session`, {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((body) => {
-        const sessionToken = body?.meta?.session_token;
-        if (!sessionToken) {
-          setError(true);
-          return;
-        }
-        // Only the token is submitted -- the action independently
-        // re-verifies it against Django and derives the real identity
-        // from that, rather than trusting anything else this client-side
-        // fetch read out of the response.
-        setFields({ session_token: sessionToken });
-      })
-      .catch(() => setError(true));
-  }, []);
-
-  useEffect(() => {
-    if (!fields) return;
-    const form = document.getElementById(
-      "complete-login"
-    ) as HTMLFormElement | null;
-    form?.submit();
-  }, [fields]);
-
-  if (error) {
-    return (
-      <p>
-        Sorry, something went wrong signing you in. <a href="/">Return home</a>.
-      </p>
-    );
-  }
-
+  useLoaderData<typeof loader>();
   return (
-    <>
-      <p>Signing you in&hellip;</p>
-      {fields && (
-        <form id="complete-login" method="post" style={{ display: "none" }}>
-          {Object.entries(fields).map(([name, value]) => (
-            <input key={name} type="hidden" name={name} value={value} />
-          ))}
-        </form>
-      )}
-    </>
+    <p>
+      Sorry, something went wrong signing you in. <a href="/">Return home</a>.
+    </p>
   );
 };
 

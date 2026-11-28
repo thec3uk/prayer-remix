@@ -6,7 +6,10 @@ import {
 import { sessionStorage } from "~/services/auth.server";
 import { useLoaderData } from "@remix-run/react";
 import { fetchGroups, fetchLocations, submitRequest } from "~/api/airTableApi";
-import { getApiCredential } from "~/services/api-credential.server";
+import {
+  getApiCredential,
+  getUserCredential,
+} from "~/services/api-credential.server";
 import getEnv from "~/get-env";
 import RequestLayout from "~/layouts/request/request.layout";
 import type { IC3Group } from "~/types/global.definition";
@@ -28,10 +31,9 @@ export const loader: LoaderFunction = async ({ request }) => {
   // just falls back to a normal public submission.
   let group: IC3Group | null = null;
   const requestedSlug = new URL(request.url).searchParams.get("group");
-  const sessionToken = session.get("session_token");
-  if (requestedSlug && sessionToken) {
-    const credential = { token: sessionToken as string, isSessionToken: true };
-    const groups = await fetchGroups(credential, env.API_URL as string);
+  const userCredential = getUserCredential(request);
+  if (requestedSlug && userCredential) {
+    const groups = await fetchGroups(userCredential, env.API_URL as string);
     group = groups.find((g: IC3Group) => g.slug === requestedSlug) ?? null;
   }
 
@@ -58,14 +60,11 @@ export const action: ActionFunction = async ({ request }) => {
   // is dropped back to a normal public submission rather than forwarded
   // on trust.
   if (data.group) {
-    const sessionToken = session.get("session_token");
-    if (!sessionToken) {
+    const userCredential = getUserCredential(request);
+    if (!userCredential) {
       data.group = undefined;
     } else {
-      const groups = await fetchGroups(
-        { token: sessionToken as string, isSessionToken: true },
-        apiUrl
-      );
+      const groups = await fetchGroups(userCredential, apiUrl);
       const isRealMember = groups.some((g) => g.id === data.group);
       if (!isRealMember) {
         data.group = undefined;

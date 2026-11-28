@@ -23,7 +23,10 @@ function Header({ user, groups = [], joinGroupUrl = "" }: HeaderProps) {
     if (user) {
       navigate("/auth/logout");
     } else {
-      navigate("/auth/login");
+      // A full page load, not client-side navigation: /auth/login is a
+      // resource route that returns its own HTML page (which starts the
+      // ChurchSuite redirect), so navigate() would only render an empty shell.
+      window.location.assign("/auth/login");
     }
   };
 

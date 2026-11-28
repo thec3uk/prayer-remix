@@ -3,6 +3,7 @@ import type { LoaderFunction } from "@remix-run/node";
 import invariant from "tiny-invariant";
 import { fetchGroupRequests, fetchGroups } from "~/api/airTableApi";
 import { sessionStorage } from "~/services/auth.server";
+import { getUserCredential } from "~/services/api-credential.server";
 import GroupWallLayout from "~/layouts/group-wall/group-wall.layout";
 import type { IC3Group, IRequest, IUserProfile } from "~/types/global.definition";
 
@@ -16,13 +17,12 @@ export const loader: LoaderFunction = async ({ request, params }) => {
     request.headers.get("cookie")
   );
   const user = session.get("user") ?? null;
-  const sessionToken = session.get("session_token");
+  const credential = getUserCredential(request);
 
-  if (!sessionToken) {
+  if (!credential) {
     return { user: null, group: null, isMember: false, requests: [], slug: params.slug };
   }
 
-  const credential = { token: sessionToken as string, isSessionToken: true };
   const apiUrl = process.env.API_URL as string;
 
   const groups = await fetchGroups(credential, apiUrl);

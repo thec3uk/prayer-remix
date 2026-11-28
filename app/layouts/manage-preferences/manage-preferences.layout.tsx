@@ -151,7 +151,6 @@ const ManagePreferences = ({ user }: IManagePreferencesProps) => {
           <Text>
             <Link
               href="/auth/login?redirect=/manage-preferences"
-              isExternal
               text="Sign into your ChurchSuite account"
               aria-label="Sign into your ChurchSuite account"
             />{" "}
