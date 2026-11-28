@@ -1,15 +1,8 @@
-import {
-  json,
-  type ActionFunction,
-  type LoaderFunction,
-} from "@remix-run/node";
+import { json, type LoaderFunction } from "@remix-run/node";
 import { sessionStorage } from "~/services/auth.server";
 import { useLoaderData } from "@remix-run/react";
-import { fetchGroups, fetchLocations, submitRequest } from "~/api/airTableApi";
-import {
-  getApiCredential,
-  getUserCredential,
-} from "~/services/api-credential.server";
+import { fetchGroups, fetchLocations } from "~/api/airTableApi";
+import { getUserCredential } from "~/services/api-credential.server";
 import getEnv from "~/get-env";
 import RequestLayout from "~/layouts/request/request.layout";
 import type { IC3Group } from "~/types/global.definition";
@@ -38,42 +31,6 @@ export const loader: LoaderFunction = async ({ request }) => {
   }
 
     return json({ user, locations, group });
-};
-
-// Server-side proxy for submitting a request -- see
-// api.prayer-requests.$id.amen.tsx for why the browser never holds a
-// Django credential itself.
-export const action: ActionFunction = async ({ request }) => {
-  const data = await request.json();
-  const session = await sessionStorage.getSession(
-    request.headers.get("cookie")
-  );
-  const user = session.get("user") ?? null;
-
-  const credential = await getApiCredential(request);
-  const apiUrl = process.env.API_URL as string;
-
-  // Never trust a client-supplied group id directly -- re-verify it
-  // against the caller's own real groups (same check the loader already
-  // does), using only a real session credential. Django's own validate()
-  // backstops this regardless, but a request that can't be verified here
-  // is dropped back to a normal public submission rather than forwarded
-  // on trust.
-  if (data.group) {
-    const userCredential = getUserCredential(request);
-    if (!userCredential) {
-      data.group = undefined;
-    } else {
-      const groups = await fetchGroups(userCredential, apiUrl);
-      const isRealMember = groups.some((g) => g.id === data.group);
-      if (!isRealMember) {
-        data.group = undefined;
-      }
-    }
-  }
-
-  const response = await submitRequest(data, user, credential, apiUrl);
-  return json({ ok: Boolean(response && response.ok) });
 };
 
 const PrayerRequestPage = () => {

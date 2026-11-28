@@ -42,7 +42,7 @@ const RequestLayout = ({ locations, user, group }: IRequestLayoutProps) => {
 
   const onSubmit = async (data: any) => {
     try {
-      const res = await fetch("/request", {
+      const res = await fetch("/api/submit-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, group: group?.id }),
