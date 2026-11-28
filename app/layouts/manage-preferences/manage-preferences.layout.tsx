@@ -25,8 +25,8 @@ const ManagePreferences = ({ user }: IManagePreferencesProps) => {
       username: user?.username || "",
       name: user?.name || "",
       email: user?.email || "",
-      digestNotifications: user?.digestNotifications || true,
-      responseNotifications: user?.responseNotifications || true,
+      digestNotifications: user?.digestNotifications ?? true,
+      responseNotifications: user?.responseNotifications ?? true,
     },
   });
 
