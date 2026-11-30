@@ -13,6 +13,9 @@ export interface IRequest {
   location: string;
   flagged: boolean;
   pinned?: boolean;
+  isMine?: boolean;
+  publishedAt?: string | null;
+  isApproved?: boolean;
 }
 
 export type IRequestForm = {
@@ -21,7 +24,14 @@ export type IRequestForm = {
   prayer?: string;
   type: string;
   location?: string;
+  group?: number;
 };
+
+export interface IC3Group {
+  id: number;
+  name: string;
+  slug: string;
+}
 
 export interface ISetting {
   enabled: boolean;
@@ -37,6 +47,7 @@ export interface ILocation {
 export interface IHomePageContent {
   subTitle: string;
   card: ICardProps;
+  joinGroupUrl: string;
 }
 
 export interface IBibleVerse {

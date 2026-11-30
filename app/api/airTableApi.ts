@@ -1,5 +1,6 @@
 import type {
   IBibleVerse,
+  IC3Group,
   IHomePageContent,
   ILocation,
   IRequest,
@@ -10,6 +11,10 @@ import type {
 } from "~/types/global.definition";
 import type { IRequestFilters } from "./api.definition";
 import { mapResponseToPrayerPraiseRequests } from "./requestMapper";
+import {
+  credentialHeaders,
+  type ApiCredential,
+} from "~/services/api-credential.server";
 
 export async function fetchRequests(
   { location }: IRequestFilters = {},
@@ -31,6 +36,39 @@ export async function fetchRequests(
   return mapResponseToPrayerPraiseRequests(response);
 }
 
+// Always called with the visitor's own session credential -- there's no
+// meaningful anonymous or shared-token view of "my groups".
+export async function fetchGroups(
+  credential: ApiCredential,
+  API_URL: string
+): Promise<IC3Group[]> {
+  const res = await fetch(`${API_URL}/groups/`, {
+    headers: credentialHeaders(credential),
+  });
+  if (!res.ok) {
+    return [];
+  }
+  return res.json();
+}
+
+// Sibling to fetchRequests rather than an overload of it, so the public
+// wall's existing loaders don't need to change at all.
+export async function fetchGroupRequests(
+  slug: string,
+  credential: ApiCredential,
+  API_URL: string
+): Promise<IRequest[]> {
+  const searchParams = new URLSearchParams({ group: slug });
+  const res = await fetch(`${API_URL}/prayer-requests/?${searchParams.toString()}`, {
+    headers: credentialHeaders(credential),
+  });
+  const response = await res.json();
+  if (response.detail) {
+    throw Error(response.detail);
+  }
+  return mapResponseToPrayerPraiseRequests(response);
+}
+
 export async function fetchSettings(
   AIRTABLE_PAT: string,
   API_URL: string
@@ -44,52 +82,42 @@ export async function fetchSettings(
   }));
 }
 
+// Keyed by the caller's own credential (GET /user-profile/me/) rather than
+// a client-supplied username -- the backend already knows who's asking.
 export async function fetchUserProfile(
-  username:string,
-  AIRTABLE_PAT: string,
+  credential: ApiCredential,
   API_URL: string
-): Promise<IUserProfile | null> {
-  const res = await fetch(`${API_URL}/user-profile/`, {
-    method: "POST",  // Use POST to search and keep the username out of the URL
-    headers: {
-      Authorization: `Token ${AIRTABLE_PAT}`,
-    },
-    body: JSON.stringify(username),
+): Promise<{
+  name: string;
+  digestNotifications: boolean;
+  responseNotifications: boolean;
+} | null> {
+  const res = await fetch(`${API_URL}/user-profile/me/`, {
+    headers: credentialHeaders(credential),
   });
 
   if (!res.ok) {
-    // If the user profile is not found, return null instead of throwing an error
     return null;
-    //throw new Error(`Failed to fetch user profile: ${res.status}`);
   }
 
-  const data = await res.json();
-
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new Error("User profile not found.");
-  }
-
-  const profile = data[0];
+  const profile = await res.json();
 
   return {
-    username: profile.username,
-    name: profile.username,
-    email: profile.email,
+    name: profile.name,
     digestNotifications: profile.enable_digest_notifications,
-    responseNotifications: profile.enable_repsonse_notifications,
+    responseNotifications: profile.enable_response_notifications,
   };
 }
 
 export async function updateUserProfile(
   profile: IUserProfile,
-  AIRTABLE_PAT: string,
+  credential: ApiCredential,
   API_URL: string
-  // token: string
 ): Promise<any> {
   const res = await fetch(`${API_URL}/preferences/update/`, {
     method: "POST",
       headers: {
-        Authorization: `Token ${AIRTABLE_PAT}`,
+        ...credentialHeaders(credential),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(profile),
@@ -114,7 +142,7 @@ export async function fetchVerses(
 export async function submitRequest(
   request: IRequestForm,
   user: IUserProfile | null,
-  AIRTABLE_PAT: string,
+  credential: ApiCredential,
   API_URL: string
 ): Promise<any> {
   if (!request) {
@@ -124,7 +152,7 @@ export async function submitRequest(
   return await fetch(`${API_URL}/prayer-requests/`, {
     method: "POST",
     headers: {
-      Authorization: `Token ${AIRTABLE_PAT}`,
+      ...credentialHeaders(credential),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -134,14 +162,17 @@ export async function submitRequest(
       content: request?.prayer,
       location: request?.location,
       user,
+      // Django's own validate() re-checks real membership server-side
+      // regardless, so a tampered group id here just gets rejected with a
+      // 400 -- it can never grant access it shouldn't.
+      ...(request.group ? { visibility: "group", group: request.group } : {}),
     }),
   });
 }
 
 export async function incrementPrayerCount(
   id: string,
-  currentCount: number,
-  AIRTABLE_PAT: string,
+  credential: ApiCredential,
   API_URL: string
 ): Promise<number> {
   const res = await fetch(
@@ -149,7 +180,7 @@ export async function incrementPrayerCount(
     {
       method: "POST",
       headers: {
-        Authorization: `Token ${AIRTABLE_PAT}`,
+        ...credentialHeaders(credential),
         "Content-Type": "application/json",
       },
     }
@@ -174,19 +205,43 @@ export async function fetchLocations(
 
 export async function flagRequest(
   id: string,
-  AIRTABLE_PAT: string,
+  credential: ApiCredential,
   API_URL: string
 ): Promise<boolean> {
   const res = await fetch(`${API_URL}/prayer-requests/${id}/mark_flagged/`, {
     method: "POST",
     headers: {
-      Authorization: `Token ${AIRTABLE_PAT}`,
+      ...credentialHeaders(credential),
       "Content-Type": "application/json",
     },
   });
 
   const data = await res.json();
   return data.flagged_at;
+}
+
+export async function publishRequest(
+  id: string,
+  credential: ApiCredential,
+  API_URL: string
+): Promise<{ publishedAt: string; isApproved: boolean }> {
+  const res = await fetch(`${API_URL}/prayer-requests/${id}/publish/`, {
+    method: "POST",
+    headers: {
+      ...credentialHeaders(credential),
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to publish request: ${res.status}`);
+  }
+
+  const data = await res.json();
+  return {
+    publishedAt: data.published_at,
+    isApproved: Boolean(data.is_approved),
+  };
 }
 
 export async function attachRequestToUser(
@@ -230,6 +285,7 @@ export async function fetchHomePageContent(
       text: getValue(keyValuePairs, "card_description"),
       img: "",
     },
+    joinGroupUrl: getValue(keyValuePairs, "join_group_url"),
   };
 }
 

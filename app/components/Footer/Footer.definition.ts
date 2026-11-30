@@ -56,10 +56,6 @@ export const footerItems = [
 				link_url: 'https://thec3.academy/',
 				link_title: 'The C3 Academy',
 			},
-			{
-				link_url: 'https://store.thec3.uk/',
-				link_title: 'The C3 Store',
-			},
 		],
 	},
 ];

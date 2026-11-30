@@ -25,6 +25,9 @@ export function mapResponseToPrayerPraiseRequests(
       fromNow: date.fromNow(),
       count: r.prayer_count || 0,
       location: r.location_name || "",
+      isMine: Boolean(r.is_mine),
+      publishedAt: r.published_at || null,
+      isApproved: Boolean(r.is_approved),
     };
   });
 }

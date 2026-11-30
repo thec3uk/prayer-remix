@@ -1,14 +1,30 @@
-import { Flex, Button, Circle, Text, Box } from "@chakra-ui/react";
-import { useState } from "react";
+import {
+  Flex,
+  Button,
+  Circle,
+  Text,
+  Box,
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
+  useDisclosure,
+} from "@chakra-ui/react";
+import { useRef, useState } from "react";
 import Flag from "~/icons/Flag";
 import PrayerHands from "~/icons/PrayerHands";
 import Praise from "~/icons/Praise";
 import type { IPrayerCardProps } from "../PrayerCard.definition";
 
-function PrayerCardActions({ data, onAmen, onReport }: IPrayerCardProps) {
+function PrayerCardActions({ data, onAmen, onReport, onPublish }: IPrayerCardProps) {
   const [counter, setCounter] = useState(data.count);
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const circleColor = data.type == "praise" ? "#FDF0CE" : "#DDF3F5";
   const borderColor = data.type == "praise" ? "#DA9B00" : "#00919F";
+  const canPublish = Boolean(onPublish && data.isMine && !data.publishedAt);
   return (
     <Flex
       flexDir={{ base: "column", md: "row" }}
@@ -60,6 +76,50 @@ function PrayerCardActions({ data, onAmen, onReport }: IPrayerCardProps) {
             {counter}
           </Circle>
         </Button>
+      )}
+      {canPublish && (
+        <>
+          <Button
+            variant="outline"
+            colorScheme="blue"
+            fontSize="sm"
+            onClick={onOpen}
+          >
+            Make this public
+          </Button>
+          <AlertDialog
+            isOpen={isOpen}
+            leastDestructiveRef={cancelRef}
+            onClose={onClose}
+          >
+            <AlertDialogOverlay>
+              <AlertDialogContent>
+                <AlertDialogHeader fontSize="lg" fontWeight="bold">
+                  Make this public?
+                </AlertDialogHeader>
+                <AlertDialogBody>
+                  This will share your request with the public prayer wall,
+                  once approved. It can&apos;t be undone.
+                </AlertDialogBody>
+                <AlertDialogFooter>
+                  <Button ref={cancelRef} onClick={onClose}>
+                    Cancel
+                  </Button>
+                  <Button
+                    colorScheme="blue"
+                    ml={3}
+                    onClick={() => {
+                      onPublish?.(data.id);
+                      onClose();
+                    }}
+                  >
+                    Make this public
+                  </Button>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialogOverlay>
+          </AlertDialog>
+        </>
       )}
     </Flex>
   );

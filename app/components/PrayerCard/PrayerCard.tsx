@@ -2,7 +2,7 @@ import { Flex, Grid, GridItem, Image, Text } from "@chakra-ui/react";
 import type { IPrayerCardProps } from "./PrayerCard.definition";
 import PrayerCardActions from "./PrayerCardActions";
 
-const PrayerCard = ({ data, onAmen, onReport }: IPrayerCardProps) => {
+const PrayerCard = ({ data, onAmen, onReport, onPublish }: IPrayerCardProps) => {
   const bgColor = data.type == "praise" ? "yellow.500" : "teal.500";
 
   return (
@@ -24,7 +24,19 @@ const PrayerCard = ({ data, onAmen, onReport }: IPrayerCardProps) => {
         <Text fontWeight="bold" mb={2}>
           {`${data.name} ${data.location ? ` (${data.location})` : ""}`}
         </Text>
-        <PrayerCardActions data={data} onAmen={onAmen} onReport={onReport} />
+        <PrayerCardActions
+          data={data}
+          onAmen={onAmen}
+          onReport={onReport}
+          onPublish={onPublish}
+        />
+        {data.publishedAt && (
+          <Text fontSize="sm" color="gray.500" mt={2}>
+            {data.isApproved
+              ? "Published to the public wall"
+              : "Pending approval for the public wall"}
+          </Text>
+        )}
         {data.response && (
           <Flex
             flexDirection="column"

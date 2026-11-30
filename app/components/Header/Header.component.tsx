@@ -3,13 +3,16 @@ import { NavLink, useNavigate } from "@remix-run/react";
 import MenuLink from "../MenuLink";
 import MobileMenu from "../MobileMenu";
 import MenuAccount from "../MenuAccount";
-import { IUserProfile } from "~/types/global.definition";
+import GroupNavLinks from "../GroupNavLinks";
+import { IC3Group, IUserProfile } from "~/types/global.definition";
 
 type HeaderProps = {
-  user: IUserProfile;
+  user: IUserProfile | null;
+  groups?: IC3Group[];
+  joinGroupUrl?: string;
 };
 
-function Header({ user }: HeaderProps) {
+function Header({ user, groups = [], joinGroupUrl = "" }: HeaderProps) {
   let navigate = useNavigate();
   const isDesktop = { base: "none", md: "flex" };
 
@@ -20,7 +23,10 @@ function Header({ user }: HeaderProps) {
     if (user) {
       navigate("/auth/logout");
     } else {
-      navigate("/auth/login");
+      // A full page load, not client-side navigation: /auth/login is a
+      // resource route that returns its own HTML page (which starts the
+      // ChurchSuite redirect), so navigate() would only render an empty shell.
+      window.location.assign("/auth/login");
     }
   };
 
@@ -50,6 +56,9 @@ function Header({ user }: HeaderProps) {
           <MenuLink to="/prayerwall" text="Prayer Wall" />
           <MenuLink to="/resources" text="Resources" />
           <MenuLink to="/request" text="Submit a request" />
+          {loggedIn && (
+            <GroupNavLinks groups={groups} joinGroupUrl={joinGroupUrl} />
+          )}
           <MenuAccount
             loggedIn={loggedIn}
             name={name}
@@ -60,6 +69,8 @@ function Header({ user }: HeaderProps) {
           loggedIn={loggedIn}
           name={name}
           handleAuthClick={handleAuthClick}
+          groups={groups}
+          joinGroupUrl={joinGroupUrl}
         />
       </Flex>
     </Box>

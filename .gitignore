@@ -11,3 +11,7 @@ node_modules
 .DS_Store
 .dev.pid
 .dev.log
+
+# Temporary build-out planning docs (kept locally, not committed)
+_build_plan/
+AGENTS.md
