@@ -1,57 +1,40 @@
-import {
-  Flex,
-  Button,
-  Circle,
-  Text,
-  Box,
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogOverlay,
-  useDisclosure,
-} from "@chakra-ui/react";
-import { useRef, useState } from "react";
+import { Button, Circle, Flex, Text } from "@chakra-ui/react";
+import { useState } from "react";
 import Flag from "~/icons/Flag";
 import PrayerHands from "~/icons/PrayerHands";
 import Praise from "~/icons/Praise";
 import type { IPrayerCardProps } from "../PrayerCard.definition";
 
-function PrayerCardActions({ data, onAmen, onReport, onPublish }: IPrayerCardProps) {
+/**
+ * The card's action bar: the community action (Pray / Praise, with its
+ * running count) leads on the left; Report is a quiet utility on the right.
+ */
+function PrayerCardActions({
+  data,
+  onAmen,
+  onReport,
+}: Pick<IPrayerCardProps, "data" | "onAmen" | "onReport">) {
   const [counter, setCounter] = useState(data.count);
-  const { isOpen, onOpen, onClose } = useDisclosure();
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const circleColor = data.type == "praise" ? "#FDF0CE" : "#DDF3F5";
-  const borderColor = data.type == "praise" ? "#DA9B00" : "#00919F";
-  const canPublish = Boolean(onPublish && data.isMine && !data.publishedAt);
+  const isPraise = data.type === "praise";
+  const circleColor = isPraise ? "#FDF0CE" : "#DDF3F5";
+  const borderColor = isPraise ? "#DA9B00" : "#00919F";
+  const label = isPraise ? "Praise" : "Pray";
+
+  if (!onAmen && !onReport) return null;
+
   return (
     <Flex
-      flexDir={{ base: "column", md: "row" }}
-      flexWrap="wrap"
-      gap={{ base: 2 }}
       justifyContent="space-between"
-      alignItems="baseline"
+      alignItems="center"
+      gap={4}
+      pt={4}
+      borderTop="1px solid"
+      borderColor="gray.200"
     >
-      <Flex justifyContent="flex-start" gap={2} alignItems="baseline">
-        <Text title={data.created_at}>{data.fromNow}</Text>
-        <Box w={0.5} h={4} bgColor="gray.200"></Box>
-        {onReport && (
-          <Flex
-            gap={"inherit"}
-            alignItems={"baseline"}
-            as="button"
-            onClick={() => onReport(data.id)}
-          >
-            <Flag color={data.flagged ? "gray.500" : "white"} />
-            <Text textDecor={"underline"}>Report</Text>
-          </Flex>
-        )}
-      </Flex>
       {onAmen && (
         <Button
           leftIcon={
-            data.type == "praise" ? (
+            isPraise ? (
               <Praise w="24px" h="26px" />
             ) : (
               <PrayerHands w="24px" h="26px" />
@@ -61,7 +44,8 @@ function PrayerCardActions({ data, onAmen, onReport, onPublish }: IPrayerCardPro
           borderColor={borderColor}
           fontSize="sm"
           display="flex"
-          justifyContent={"space-between"}
+          justifyContent="space-between"
+          aria-label={`${label} (${counter} so far)`}
           onClick={() => {
             onAmen(data.id, counter);
             setCounter(counter + 1);
@@ -71,55 +55,32 @@ function PrayerCardActions({ data, onAmen, onReport, onPublish }: IPrayerCardPro
           px={2}
           py={4}
         >
-          {data.type === "prayer" ? "Pray" : "Praise"}
-          <Circle p={"10px"} bg={circleColor} borderRadius="50%" size={6}>
+          {label}
+          <Circle p="10px" bg={circleColor} size={6}>
             {counter}
           </Circle>
         </Button>
       )}
-      {canPublish && (
-        <>
-          <Button
-            variant="outline"
-            colorScheme="blue"
-            fontSize="sm"
-            onClick={onOpen}
-          >
-            Make this public
-          </Button>
-          <AlertDialog
-            isOpen={isOpen}
-            leastDestructiveRef={cancelRef}
-            onClose={onClose}
-          >
-            <AlertDialogOverlay>
-              <AlertDialogContent>
-                <AlertDialogHeader fontSize="lg" fontWeight="bold">
-                  Make this public?
-                </AlertDialogHeader>
-                <AlertDialogBody>
-                  This will share your request with the public prayer wall,
-                  once approved. It can&apos;t be undone.
-                </AlertDialogBody>
-                <AlertDialogFooter>
-                  <Button ref={cancelRef} onClick={onClose}>
-                    Cancel
-                  </Button>
-                  <Button
-                    colorScheme="blue"
-                    ml={3}
-                    onClick={() => {
-                      onPublish?.(data.id);
-                      onClose();
-                    }}
-                  >
-                    Make this public
-                  </Button>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialogOverlay>
-          </AlertDialog>
-        </>
+      {onReport && (
+        <Flex
+          as="button"
+          type="button"
+          onClick={() => onReport(data.id)}
+          alignItems="center"
+          gap={1.5}
+          ml="auto"
+          fontSize="sm"
+          color="gray.500"
+          _hover={{ textDecoration: "underline" }}
+          aria-label="Report this request"
+        >
+          <Flag
+            boxSize={3}
+            color={data.flagged ? "gray.500" : "white"}
+            aria-hidden
+          />
+          <Text as="span">Report</Text>
+        </Flex>
       )}
     </Flex>
   );

@@ -1,58 +1,53 @@
-import { Flex, Grid, GridItem, Image, Text } from "@chakra-ui/react";
+import { Box, Flex, Image, Stack, Text } from "@chakra-ui/react";
 import type { IPrayerCardProps } from "./PrayerCard.definition";
 import PrayerCardActions from "./PrayerCardActions";
+import PublicWallStatus from "./PublicWallStatus";
 
+/**
+ * A request, read top to bottom: what it says, who asked and when, any
+ * reply from the church, then what you can do (pray, report), and finally
+ * who can see it.
+ */
 const PrayerCard = ({ data, onAmen, onReport, onPublish }: IPrayerCardProps) => {
-  const bgColor = data.type == "praise" ? "yellow.500" : "teal.500";
+  const accentColor = data.type == "praise" ? "yellow.500" : "teal.500";
 
   return (
-    <Grid
-      bgColor={"gray.100"}
-      boxShadow={"0px 0px 2px rgba(0, 0, 0, 0.25)"}
-      rowGap={4}
-      alignContent={"space-between"}
-      borderTop={"0.25em solid"}
-      borderColor={bgColor}
+    <Box
+      bgColor="gray.100"
+      boxShadow="0px 0px 2px rgba(0, 0, 0, 0.25)"
+      borderTop="0.25em solid"
+      borderColor={accentColor}
       pt={8}
       pb={6}
       px={6}
     >
-      <GridItem>
+      <Stack spacing={5}>
         <Text>{data.prayer}</Text>
-      </GridItem>
-      <GridItem>
-        <Text fontWeight="bold" mb={2}>
-          {`${data.name} ${data.location ? ` (${data.location})` : ""}`}
-        </Text>
-        <PrayerCardActions
-          data={data}
-          onAmen={onAmen}
-          onReport={onReport}
-          onPublish={onPublish}
-        />
-        {data.publishedAt && (
-          <Text fontSize="sm" color="gray.500" mt={2}>
-            {data.isApproved
-              ? "Published to the public wall"
-              : "Pending approval for the public wall"}
+        <Box>
+          <Text fontWeight="bold">
+            {`${data.name}${data.location ? ` (${data.location})` : ""}`}
           </Text>
-        )}
+          <Text fontSize="sm" color="gray.500" title={data.created_at}>
+            {data.fromNow}
+          </Text>
+        </Box>
         {data.response && (
           <Flex
             flexDirection="column"
             gap={4}
             py={6}
             px={4}
-            mt={3.5}
-            bgColor={"gray.150"}
+            bgColor="gray.150"
             borderRadius={8}
           >
-            <Image src="/LogoBlack.png" h="30px" w="35px"></Image>
+            <Image src="/LogoBlack.png" alt="The C3 Church" h="30px" w="35px" />
             {data.response}
           </Flex>
         )}
-      </GridItem>
-    </Grid>
+        <PrayerCardActions data={data} onAmen={onAmen} onReport={onReport} />
+      </Stack>
+      <PublicWallStatus data={data} onPublish={onPublish} />
+    </Box>
   );
 };
 
